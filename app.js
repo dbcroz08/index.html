@@ -557,6 +557,161 @@ function renderLesson() {
  const existingNote = savedNotes[data.day] || "";
  const isAdaptive = adaptiveUnlocked[data.day];
  const main = document.getElementById("content");
+ main.innerHTML = "";
 
- main.innerHTML = `
- <div class="card">
+ const c1 = document.createElement("div");
+ c1.className = "card";
+ c1.innerHTML = `<span class="tag">Day ${data.day} of 7 • $120K Standard</span>${isAdaptive ? `<span class="tag adaptive">Adaptive Active</span>` : ""}<h2>${data.title}</h2><div class="bridge-box">${data.bridge}</div><h3>1. Operational Standard</h3>${data.tutorial}`;
+ main.appendChild(c1);
+
+ const c2 = document.createElement("div");
+ c2.className = "card";
+ c2.innerHTML = `<h3>2. QA Calibration Benchmark</h3><div class="log-box">${data.workedExample.rawLog}</div><div class="compare-grid"><div class="bad-box">${data.workedExample.bad}</div><div class="good-box">${data.workedExample.good}</div></div>`;
+ main.appendChild(c2);
+
+ const c3 = document.createElement("div");
+ c3.className = "card";
+ c3.innerHTML = `<h3>3. Interactive Scenario Drill</h3><p><strong>${data.game.prompt}</strong></p><div id="gameChoices"></div><div id="gameFeedback"></div>`;
+ main.appendChild(c3);
+
+ const c4 = document.createElement("div");
+ c4.className = "card";
+ c4.innerHTML = `<h3>4. Calibration Check Quiz</h3><p><strong>${data.quiz.question}</strong></p><div id="quizChoices"></div><div id="quizFeedback"></div>`;
+ main.appendChild(c4);
+
+ const c5 = document.createElement("div");
+ c5.className = "card";
+ c5.innerHTML = `<h3>5. Live Ticket Assessment (100-Pt QA)</h3><div class="log-box">${data.ticketLog}</div><p><strong>Task:</strong> ${data.assessmentPrompt}</p><textarea id="assessInput" placeholder="Write strictly factual ticket here...">${existingNote}</textarea><div class="checklist"><strong>Pre-Submit Gym Routine Audit:</strong><label><input type="checkbox" id="chk1"> Zero assumptions about user intent.</label><label><input type="checkbox" id="chk2"> Exact session/alert IDs and turns cited.</label><label><input type="checkbox" id="chk3"> Concrete next step or escalation stated.</label></div><button class="btn" onclick="gradeTicket()">Grade Ticket (100-Pt QA)</button><button class="btn btn-redo" onclick="redoTicket()">Redo / Reset</button><div id="assessFeedback"></div>`;
+ main.appendChild(c5);
+
+ if (isAdaptive) {
+ const c6 = document.createElement("div");
+ c6.className = "card";
+ c6.style.borderColor = "#f59e0b";
+ c6.innerHTML = `<span class="tag adaptive">Adaptive Reinforcement</span><h3>6. Precision Drill</h3><p>${data.adaptiveDrill.prompt}</p><textarea id="adaptiveInput" placeholder="Complete drill..."></textarea><br/><button class="btn" onclick="gradeAdaptive()">Verify Drill</button><div id="adaptiveFeedback"></div>`;
+ main.appendChild(c6);
+ }
+
+ data.game.choices.forEach((c) => {
+ const b = document.createElement("button");
+ b.className = "option";
+ b.innerText = c.text;
+ b.onclick = () => {
+ b.className = `option ${c.correct ? "correct" : "wrong"}`;
+ document.getElementById("gameFeedback").innerHTML = `<div class="grade-card" style="border-color:${c.correct ? "#10b981" : "#ef4444"}">${c.reason}</div>`;
+ };
+ document.getElementById("gameChoices").appendChild(b);
+ });
+
+ data.quiz.options.forEach((opt, i) => {
+ const b = document.createElement("button");
+ b.className = "option";
+ b.innerText = opt;
+ b.onclick = () => {
+ const isRight = i === data.quiz.answer;
+ b.className = `option ${isRight ? "correct" : "wrong"}`;
+ document.getElementById("quizFeedback").innerHTML = `<div class="grade-card" style="border-color:${isRight ? "#10b981" : "#ef4444"}">${isRight ? "Correct! " : "Not quite. "}${data.quiz.explanation}</div>`;
+ };
+ document.getElementById("quizChoices").appendChild(b);
+ });
+}
+
+function gradeTicket() {
+ const data = courseData[currentDay];
+ const raw = document.getElementById("assessInput").value.trim();
+ const lower = raw.toLowerCase();
+ const c1 = document.getElementById("chk1").checked;
+ const c2 = document.getElementById("chk2").checked;
+ const c3 = document.getElementById("chk3").checked;
+ const fb = document.getElementById("assessFeedback");
+
+ if (raw.length < 35 || !c1 || !c2 || !c3) {
+ fb.innerHTML = `<div class="grade-card" style="border-color:#f59e0b">Complete your response (35+ characters) and check all 3 Pre-Submit Gym Routine boxes first.</div>`;
+ return;
+ }
+
+ let score = 100;
+ let breakdown = [];
+
+ let missingAll = data.rubric.requiredAll.filter(term => !lower.includes(term.toLowerCase()));
+ if (missingAll.length > 0) {
+ const penalty = missingAll.length * 12;
+ score -= penalty;
+ breakdown.push(` Missing Exact Citations (-${penalty} pts): Omitted ${missingAll.join(", ")}.`);
+ } else {
+ breakdown.push(` Exact Citations (Full Credit): All mandatory IDs/headers included.`);
+ }
+
+ let missedGroups = 0;
+ data.rubric.requiredAny.forEach(group => {
+ if (!group.some(term => lower.includes(term.toLowerCase()))) missedGroups++;
+ });
+ if (missedGroups > 0) {
+ const penalty = missedGroups * 10;
+ score -= penalty;
+ breakdown.push(` Incomplete Operational Detail (-${penalty} pts): Missed ${missedGroups} core context/action element(s).`);
+ } else {
+ breakdown.push(` Operational Completeness (Full Credit): Captured context and next step.`);
+ }
+
+ let foundBanned = data.rubric.banned.filter(word => lower.includes(word.toLowerCase()));
+ if (foundBanned.length > 0) {
+ const penalty = foundBanned.length * 15;
+ score -= penalty;
+ breakdown.push(` Speculation / Bias Penalty (-${penalty} pts): Detected unverified phrasing (${foundBanned.join(", ")}).`);
+ } else {
+ breakdown.push(` Empirical Objectivity (Full Credit): Zero speculative or biased language.`);
+ }
+
+ score = Math.max(0, score);
+ scores[data.day] = score;
+ savedNotes[data.day] = raw;
+ localStorage.setItem("10a_v3_scores", JSON.stringify(scores));
+ localStorage.setItem("10a_v3_notes", JSON.stringify(savedNotes));
+
+ if (score < 90 && !adaptiveUnlocked[data.day]) {
+ adaptiveUnlocked[data.day] = true;
+ localStorage.setItem("10a_v3_adaptive", JSON.stringify(adaptiveUnlocked));
+ renderLesson();
+ }
+
+ const color = score >= 90 ? "#10b981" : score >= 75 ? "#f59e0b" : "#ef4444";
+ document.getElementById("assessFeedback").innerHTML = `<div class="grade-card" style="border-color:${color}"><div class="grade-header"><strong>QA Audit Result:</strong><span class="grade-score" style="color:${color}">${score}/100</span></div>${breakdown.map(b => `<div class="rubric-item">${b}</div>`).join("")}<p style="margin-top:10px;font-size:0.9rem;"><strong>Why This Matters:</strong> ${data.rubric.explanation}</p><div class="log-box" style="border-color:#10b981;margin-top:10px;"><strong>10a Labs Expert Benchmark:</strong>\n${data.modelAnswer}</div></div>`;
+ renderNav();
+}
+
+function redoTicket() {
+ document.getElementById("assessInput").value = "";
+ document.getElementById("chk1").checked = false;
+ document.getElementById("chk2").checked = false;
+ document.getElementById("chk3").checked = false;
+ document.getElementById("assessFeedback").innerHTML = `<div class="grade-card" style="border-color:#38bdf8">Ticket cleared. Submit your revised draft!</div>`;
+}
+
+function gradeAdaptive() {
+ const data = courseData[currentDay];
+ const raw = document.getElementById("adaptiveInput").value.trim().toLowerCase();
+ const fb = document.getElementById("adaptiveFeedback");
+ const missing = data.adaptiveDrill.requiredAll.filter(t => !raw.includes(t.toLowerCase()));
+ const banned = data.adaptiveDrill.banned.filter(t => raw.includes(t.toLowerCase()));
+
+ if (raw.length < 25 || missing.length > 0 || banned.length > 0) {
+ fb.innerHTML = `<div class="grade-card" style="border-color:#ef4444">Include ${data.adaptiveDrill.requiredAll.join(", ")} and avoid speculative terms.</div>`;
+ return;
+ }
+ fb.innerHTML = `<div class="grade-card" style="border-color:#10b981"> Adaptive Drill Passed! Click Redo / Reset above to raise your Day ${data.day} score.</div>`;
+}
+
+function exportPortfolio() {
+ let out = "10A LABS PRINCIPAL SAFETY INVESTIGATOR - GRADED PORTFOLIO\n===========================================================\n\n";
+ courseData.forEach((d) => {
+ out += `DAY ${d.day}: ${d.title} | QA SCORE: ${scores[d.day] !== undefined ? scores[d.day] + "/100" : "Pending"}\nSUBMISSION:\n${savedNotes[d.day] || "[Not yet completed]"}\n-----------------------------------------------------------\n\n`;
+ });
+ const blob = new Blob([out], { type: "text/plain" });
+ const a = document.createElement("a");
+ a.href = URL.createObjectURL(blob);
+ a.download = "10a_Labs_Principal_QA_Portfolio.txt";
+ a.click();
+}
+
+renderLesson();
