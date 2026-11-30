@@ -562,3 +562,58 @@ function exportPortfolio() {
 }
 
 renderLesson();
+// --- AUTO-SAVE & PORTFOLIO MARKDOWN EXPORT ---
+(function () {
+const SAVE_KEY = 'msi_bootcamp_autosave_v1';
+let saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+
+function syncFields() {
+document.querySelectorAll('textarea, input[type="text"]').forEach((el, i) => {
+const id = el['id'] || https://www.google.com/url?q=http://el.name&source=gmail&ust=1796088082545000&sa=E || `field_${i}`;
+if (saved[id] && !el.value) el.value = saved[id];
+if (!el.dataset.bound) {
+el.dataset.bound = '1';
+el.addEventListener('input', () => {
+saved[id] = el.value;
+localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
+});
+}
+});
+}
+
+const observer = new MutationObserver(syncFields);
+observer.observe(document.body, { childList: true, subtree: true });
+window.addEventListener('load', syncFields);
+
+const btn = document.createElement('button');
+btn.textContent = 'Download Portfolio Audit (.md)';
+Object.assign(btn.style, {
+position: 'fixed', bottom: '20px', right: '20px', zIndex: '9999',
+padding: '12px 18px', background: '#10b981', color: '#0f172a',
+fontWeight: 'bold', border: 'none', borderRadius: '8px',
+cursor: 'pointer', boxShadow: '0 4px 12px rgba(0,0,0,0.4)'
+});
+
+btn.onclick = () => {
+let md = `# Model Safety Investigation - Bootcamp Audit Log
+**Date:** ${new Date().toLocaleDateString()}
+
+## Saved Responses
+`;
+Object.entries(saved).forEach(([k, v]) => { md += `### ${k}
+${v}
+
+`; });
+md += `## Current Screen Grading & Output
+\`\`\`
+${document.body.innerText}
+\`\`\`
+`;
+const a = document.createElement('a');
+a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+a.download = `MSI-Audit-Log-${new Date().toISOString().slice(0, 10)}.md`;
+a.click();
+};
+document.body.appendChild(btn);
+})();
+
