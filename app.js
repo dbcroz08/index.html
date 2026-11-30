@@ -569,7 +569,7 @@ let saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
 
 function syncFields() {
 document.querySelectorAll('textarea, input[type="text"]').forEach((el, i) => {
-const id = el['id'] || https://www.google.com/url?q=http://el.name&source=gmail&ust=1796088082545000&sa=E || `field_${i}`;
+const id = el['id'] || el.name || ('field_' + i);
 if (saved[id] && !el.value) el.value = saved[id];
 if (!el.dataset.bound) {
 el.dataset.bound = '1';
